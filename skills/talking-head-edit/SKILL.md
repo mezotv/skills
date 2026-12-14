@@ -83,7 +83,7 @@ matching volume.
   `uv run scripts/timing.py transcript.json audio.wav keys.json out.json [src]`
   where `keys.json` is `[["firstword", "Caption text"], ...]`. Read the printed
   waveform strip for every caption and override any that land mid-word.
-- Style (built into `render.py`): Satoshi Black, 84 px at 1080 wide, white
+- Style (built into `render.py`, `caption_style` "classic"; the pop-in alternative is below): Satoshi Black, 84 px at 1080 wide, white
   with a 7 px black stroke, centred around y = 1330 of 1920, which is clear
   of platform UI. Copy `Satoshi-Variable.ttf` into the project.
 - Fix the transcript's spelling of names and products (Dominik, Notra,
@@ -98,6 +98,85 @@ matching volume.
 - A playful sprite can walk across one word: `uv run scripts/emoji_sprite.py 🕷 spider.png`
   (white sticker outline so it reads on the black stroke), then set `sprite`
   in `edit.json` to the caption text and word.
+
+### Safe zones (9:16 exports)
+
+Reels, TikTok and Shorts cover the edges with their own UI. The safe window,
+measured from a Reels explainer that draws it (1080x1920), is **x 153 to 928,
+y 212 to 1598**, i.e. 14.2 % off the left, 14.1 % off the right, 11.0 % off the
+top and 16.8 % off the bottom. Inside it, the right-hand button column
+(x >= 926, y >= 896) and the description strip (y >= 1596) are the worst
+offenders. Numbers live in `scripts/safezone.py` as fractions of the frame, so
+they hold at 270x480, 1080x1920 and 2160x3840.
+
+- Defaults already inside the window: captions at y = 1330 (69 %) and logo cards
+  at y = 330 (17 %).
+- `render.py` now enforces the window on vertical outputs: caption lines wrap at
+  the safe width (777 px at 1080 wide, instead of 860), caption blocks and logo
+  cards are clamped between the safe top and bottom, wide cards shrink to fit,
+  and the sprite stays inside. A five-word caption that used to fit on one line
+  across 860 px can now wrap onto two. Set `"safe_zones": false` in `edit.json`
+  to get the old placement back exactly. Landscape outputs are never touched.
+- Where things go: eye line at y = 655 (34 %, band 618 to 719), not at y = 415
+  (22 %); top spot x 286 to 793, y 224 to 415; caption band y 980 to 1121
+  (centre 1050, 55 %); bottom spot y 1156 to 1483. Nothing in the margins or the
+  bottom 17 %.
+- A caption entry can move with `"y"` (fraction of the frame height for the block
+  centre, e.g. `0.78` for the "down here" spot, `0.55` for the centre) in pop mode;
+  it is clamped into the window.
+- **Check step.** Every vertical render prints `safe-zone check: N/N items inside
+  the safe window` and a `SAFE-ZONE WARN` line per caption, card or pop chunk that
+  sticks out (pop chunks are checked at their overshoot size). To see it, draw the
+  zones and write one frame:
+
+  ```bash
+  uv run scripts/render.py <project> out/zones.png 1080 1920 30 16 --safe-zones --still 7.0
+  ```
+
+  Red is keep clear, the green dashed outline is the safe window, the green band
+  is the eye line, the tan band is the caption band. Drop `--still` (and use an
+  .mp4 name) to burn the overlay into a short test video.
+
+### Pop-in captions (optional)
+
+Default stays `"caption_style": "classic"`. Set `"caption_style": "pop"` for the
+phrase-pop look: one to four words at a time, each chunk scales in from 0 to
+100 % with a slight overshoot over about 0.12 s (4 frames at 30 fps), and the
+previous chunk disappears on the same frame (hard swap). Same Satoshi Black, white
+fill and black stroke as classic, so the verbatim and plain-Satoshi rules hold.
+
+```json
+"caption_style": "pop",
+"pop": {"max_words": 4, "duration": 0.12, "overshoot": 1.08,
+        "highlight": "#8B5CF6", "stroke": 7, "y": null, "lead": 0.03}
+```
+
+- `highlight`: colour of the word being said (Notra purple above); `null` keeps
+  the whole chunk white. The rest of the chunk stays white.
+- `stroke`: black outline in px at 1080 wide; the reference reel has none, Dominik's
+  default keeps 7. `y`: default block centre as a fraction of the height (also
+  settable per entry).
+- Build the chunks from word timings (they never span a cut and stay verbatim):
+  `python3 scripts/pop_chunks.py transcript.json captions.json --edit edit.json`.
+  Entries carry `"words": [[word, start, end], ...]` in source time (see
+  `references/captions.pop.example.json`). Fix names by hand afterwards.
+- Without `words`, an entry's text is split into chunks of at most `max_words`
+  and spread over its time by letter count, like the classic entries.
+- Chunks appear 0.03 s before the word and vanish after the last word unless the
+  next chunk follows within 0.4 s. `~word~` red corrections still work.
+- The captions are rendered to a transparent track (`captions-pop-<name>.mov`) in
+  the project folder, then overlaid, so the animation is frame exact. The emoji
+  sprite is classic-only.
+
+### Pop SFX (optional)
+
+`"sfx": {"pop": true, "volume_db": -4}` plays a short pop (`assets/pop.wav`, 0.16 s,
+regenerate with `scripts/make_pop.py`) whenever a logo card or the sprite appears,
+mixed under the voice. A card can opt out with `"pop": false`, and `"file"` points
+at your own wav in the project. At -4 dB the pop peaks near -13 dBFS against
+speech peaks near -4 dBFS. Overlays only; captions never get a sound, as in the
+reference reel. The mix goes through a limiter at 0.97 with latency compensation,
+so voice timing does not move.
 
 ## 6. Render
 
@@ -129,5 +208,6 @@ You cannot watch the video, so say so and check what you can:
 - Transcribe the final file's audio and read it end to end.
 - Contact sheet of stills across the timeline, plus mouth crops at every cut.
 - Compare each caption start against the final file's word timings.
+- Vertical exports: read the `safe-zone check` line from `render.py` and look at one `--safe-zones --still` frame (see Safe zones).
 
 Show the user screenshots, not just file paths. They review on their phone.

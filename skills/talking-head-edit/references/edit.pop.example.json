@@ -1,0 +1,46 @@
+{
+ "look": "film",
+ "skin_key": "0xE2A096",
+ "font": "Satoshi-Variable.ttf",
+ "sources": [
+  {
+   "video": "apple_sdr.mov",
+   "audio": "audioA.wav"
+  }
+ ],
+ "keep": [
+  [
+   0,
+   8.37,
+   12.28
+  ],
+  [
+   0,
+   16.25,
+   23.1
+  ]
+ ],
+ "safe_zones": true,
+ "caption_style": "pop",
+ "pop": {
+  "max_words": 4,
+  "duration": 0.12,
+  "overshoot": 1.08,
+  "highlight": "#8B5CF6",
+  "stroke": 7,
+  "y": null,
+  "lead": 0.03
+ },
+ "sfx": {
+  "pop": true,
+  "volume_db": -4
+ },
+ "cards": [
+  {
+   "image": "logo-notra.png",
+   "src": 0,
+   "start": 18.12,
+   "end": 19.9
+  }
+ ]
+}
